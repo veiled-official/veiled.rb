@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        ruby: ["3.2", "3.3"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+      - name: Syntax & warning check
+        run: |
+          for f in $(find lib examples test -name '*.rb'); do
+            ruby -cw "$f"
+          done
+      - name: Run conformance tests
+        run: ruby -Ilib test/conformance_test.rb
+      - name: Build gem
+        run: gem build veiled.gemspec
