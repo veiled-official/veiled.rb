@@ -311,6 +311,13 @@ class VeiledConformanceTest < Minitest::Test
 
     http = Net::HTTP.new("discord.com", 443)
     assert_equal "api.veiled.lol", http.address
+
+    Veiled::Compat::Discordrb.patch!(api_base: "http://127.0.0.1:4915/api/v10")
+    local_http = Net::HTTP.new("discord.com", 443)
+    local_http.use_ssl = true
+    assert_equal "127.0.0.1", local_http.address
+    assert_equal 4915, local_http.port
+    assert_equal false, local_http.use_ssl?
   ensure
     Veiled::Compat::Discordrb.unpatch!
   end

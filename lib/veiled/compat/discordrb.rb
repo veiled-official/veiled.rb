@@ -20,15 +20,25 @@ module Veiled
 
       module NetHTTPPatch
         def initialize(address, port = nil)
+          @veiled_rewritten_scheme = nil
           if Veiled::Compat::Discordrb.patched? && address.is_a?(String)
             rewritten = Veiled::Compat::Discordrb.rewrite_host(address)
             if rewritten
               uri = URI.parse(rewritten)
+              @veiled_rewritten_scheme = uri.scheme
               address = uri.host
               port = uri.port if port.nil? || port == 443 || port == 80
             end
           end
           super(address, port)
+        end
+
+        def use_ssl=(flag)
+          if @veiled_rewritten_scheme == "http"
+            super(false)
+          else
+            super(flag)
+          end
         end
       end
 
