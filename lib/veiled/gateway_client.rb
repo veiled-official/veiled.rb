@@ -333,6 +333,14 @@ module Veiled
       @running = false
     end
 
+    def restore_session(session_id:, sequence:)
+      raise ArgumentError, "Invalid session" unless session_id.is_a?(String) && !session_id.empty? && sequence.is_a?(Integer) && sequence >= 0
+      raise "Restore session before connecting" if @running
+      @session_id = session_id
+      @seq = sequence
+      self
+    end
+
     def run
       connect!
       read_loop
