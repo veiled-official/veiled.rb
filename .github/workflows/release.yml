@@ -17,6 +17,13 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.3"
+      - name: Verify release tag matches package version
+        run: |
+          version=$(ruby -e 'require_relative "lib/veiled/version"; puts Veiled::VERSION')
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "Release tag must match package version v$version" >&2
+            exit 1
+          fi
       - name: Verify syntax & tests
         run: |
           for f in $(find lib examples test -name '*.rb'); do
