@@ -72,7 +72,7 @@ class LoopbackHTTPServer
     resp_headers ||= {}
     resp_body_bytes = resp_body.to_s.b
 
-    status_text = { 200 => "OK", 201 => "Created", 204 => "No Content", 429 => "Too Many Requests", 404 => "Not Found" }.fetch(status, "OK")
+    status_text = { 200 => "OK", 201 => "Created", 204 => "No Content", 400 => "Bad Request", 429 => "Too Many Requests", 404 => "Not Found" }.fetch(status, "OK")
     out = +"HTTP/1.1 #{status} #{status_text}\r\n"
     out << "Content-Type: application/json\r\n" unless resp_headers.keys.any? { |k| k.downcase == "content-type" }
     out << "Content-Length: #{resp_body_bytes.bytesize}\r\n"
@@ -425,6 +425,60 @@ class VeiledConformanceTest < Minitest::Test
     ent = client.create_test_entitlement("app1", sku_id: "sku1", owner_id: "u1", owner_type: 2)
     assert_equal "/api/v10/applications/app1/entitlements", ent["path"]
     assert_equal 2, ent.dig("body", "owner_type")
+  ensure
+    server&.close
+  end
+
+  def test_rest_multipart_file_upload_and_400_50035_error_normalization
+    captured_multipart = nil
+
+    server = LoopbackHTTPServer.new do |req|
+      if req[:path] == "/api/v10/channels/c1/messages" && req[:method] == "POST"
+        captured_multipart = req
+        next [200, {}, JSON.generate({ id: "m-file-1", channel_id: "c1", attachments: [{ filename: "hello.txt" }] })]
+      end
+
+      if req[:path].include?("99999999999999999999999999999")
+        next [
+          400,
+          {},
+          JSON.generate({ code: 50035, message: "Invalid Form Body: snowflake exceeds uint64 range" })
+        ]
+      end
+
+      [404, {}, JSON.generate({ message: "Not Found" })]
+    end
+
+    client = Veiled::RestClient.new("test-bot-token", api_base: server.base_url)
+
+    resp = client.create_message(
+      "c1",
+      { content: "see attached file" },
+      files: [{ filename: "hello.txt", content_type: "text/plain", data: "hello veiled ruby multipart" }]
+    )
+    assert_equal "m-file-1", resp["id"]
+    refute_nil captured_multipart
+
+    ct = captured_multipart[:headers]["content-type"]
+    assert ct.start_with?("multipart/form-data; boundary="), "expected multipart content-type, got #{ct.inspect}"
+    boundary = ct.split("boundary=", 2).last
+    raw = captured_multipart[:body]
+
+    assert_includes raw, "--#{boundary}\r\n"
+    assert_includes raw, 'Content-Disposition: form-data; name="payload_json"'
+    assert_includes raw, '{"content":"see attached file"}'
+    assert_includes raw, 'Content-Disposition: form-data; name="files[0]"; filename="hello.txt"'
+    assert_includes raw, "Content-Type: text/plain"
+    assert_includes raw, "hello veiled ruby multipart"
+    assert_includes raw, "--#{boundary}--\r\n"
+
+    err = assert_raises(Veiled::APIError) do
+      client.get_channel("99999999999999999999999999999")
+    end
+    assert_equal 400, err.status
+    assert_equal 50035, err.code
+    assert_equal 50035, err.body["code"]
+    assert_includes err.message, "Invalid Form Body"
   ensure
     server&.close
   end
