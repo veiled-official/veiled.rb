@@ -429,6 +429,13 @@ class VeiledConformanceTest < Minitest::Test
     server&.close
   end
 
+  def test_gateway_restore_session
+    gateway = Veiled::GatewayClient.new(token: "test-token", intents: 1)
+    assert_same gateway, gateway.restore_session(session_id: "session", sequence: 42)
+    assert_equal "session", gateway.session_id
+    assert_equal 42, gateway.seq
+    assert_raises(ArgumentError) { gateway.restore_session(session_id: "", sequence: -1) }
+  end
   def test_gateway_v10_zlib_stream_loopback_lifecycle
     server = LoopbackGatewayServer.new
     dispatched = []
