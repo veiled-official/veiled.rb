@@ -2,6 +2,14 @@
 
 All notable changes to `veiled.rb` are documented in this file.
 
+## [0.2.1] - 2027-01-02
+
+### Added
+- `Veiled::GatewayClient#restore_session(session_id:, seq:, resume_gateway_url:)` for restoring gateway session state across fresh connections during `RESUME` conformance (#4).
+
+### Fixed
+- `Veiled::Compat::Discordrb::NetHTTPPatch` now disables SSL (`use_ssl = false`) when rewriting HTTPS Discord endpoints to plain HTTP loopback/proxy endpoints (#3).
+
 ## [0.2.0] - 2026-12-31
 
 ### Added
